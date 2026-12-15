@@ -8,7 +8,7 @@ deployment:
       test -f "$dest/old/wp-config.php"
       test ! -e "$dest/wp-config.php"
       test ! -e "$dest/index.php"
-      set -- assets team events campaigns initiatives campaign-menstrual-health campaign-frame get-involved donation volunteer partner privacy-policy robots.txt sitemap.xml index.html
+      set -- assets team events campaigns initiatives campaign-menstrual-health campaign-frame get-involved donation volunteer partner privacy-policy trikonomiti robots.txt sitemap.xml index.html
       for item in "$@"; do
         test -e "$item"
         test ! -L "$dest/$item"
