@@ -1,0 +1,29 @@
+---
+deployment:
+  tasks:
+    - |
+      set -eu
+      dest="$HOME/public_html"
+      test -d "$dest"
+      test -f "$dest/old/wp-config.php"
+      test ! -e "$dest/wp-config.php"
+      test ! -e "$dest/index.php"
+      set -- assets team events campaigns initiatives campaign-menstrual-health campaign-frame get-involved donation volunteer partner privacy-policy robots.txt sitemap.xml index.html
+      for item in "$@"; do
+        test -e "$item"
+        test ! -L "$dest/$item"
+        if test -d "$item"; then
+          test "$item" = assets || test -s "$item/index.html"
+        fi
+        if test -e "$dest/$item"; then
+          test -z "$(find "$dest/$item" -type l -print -quit)"
+        fi
+      done
+      test -z "$(find "$@" -type l -print -quit)"
+      backup=$(mktemp -d "$HOME/yhfb-rollback.XXXXXXXX")
+      echo "Previous static files saved in $backup"
+      for item in "$@"; do
+        if test -e "$dest/$item"; then cp -a "$dest/$item" "$backup/"; fi
+      done
+      for item in "$@"; do cp -R "$item" "$dest/"; done
+      cmp index.html "$dest/index.html"
