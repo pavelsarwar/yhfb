@@ -2,7 +2,7 @@
   const grid = document.getElementById('instagramGallery');
   const status = document.getElementById('instagramStatus');
   if (!grid) return;
-  const BATCH_SIZE = 8;
+  const BATCH_SIZE = 16;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'ig-load-more';
