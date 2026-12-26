@@ -1,0 +1,64 @@
+name: Optimize shared website images
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/site-images.yml'
+      - 'assets/Banner.png'
+      - 'assets/banner1.jpg'
+      - 'assets/YCF.png'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: shared-site-images
+  cancel-in-progress: false
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - name: Generate lightweight images and update homepage
+        run: |
+          python - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          import hashlib, re
+          page = Path('index.html')
+          html = page.read_text()
+          for name, size, quality in [('Banner.png',(1600,1000),82),('banner1.jpg',(1200,900),82),('YCF.png',(240,280),92)]:
+              src = Path('assets') / name
+              digest = hashlib.sha256(src.read_bytes()).hexdigest()[:12]
+              dst = src.with_name(src.stem + '-site-' + digest + '.webp')
+              with Image.open(src) as original:
+                  im = ImageOps.exif_transpose(original)
+                  im = im.convert('RGBA' if 'A' in im.getbands() or 'transparency' in im.info else 'RGB')
+                  im.thumbnail(size, Image.Resampling.LANCZOS)
+                  im.save(dst, 'WEBP', quality=quality, method=6)
+              if dst.stat().st_size >= src.stat().st_size:
+                  dst.unlink()
+                  target = name
+              else:
+                  target = dst.name
+              print(name, src.stat().st_size, target, (src.parent / target).stat().st_size)
+              pattern = re.escape(src.stem) + r'(?:-site-[a-f0-9]{12}\.webp|\.' + re.escape(src.suffix[1:]) + r')(?:\?v=20261215)?'
+              if name == 'YCF.png':
+                  html = re.sub(r'(<img\b[^>]*\bsrc="assets/)' + pattern + r'(")', lambda m: m[1]+target+m[2], html)
+              else:
+                  html = re.sub(r'(url\(\x27\./assets/|as="image" href="assets/)' + pattern, lambda m: m[1]+target, html)
+          page.write_text(html)
+          PY
+      - name: Commit optimized assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/*-site-*.webp index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "Optimize homepage shared images"
+            git pull --rebase origin main
+            git push
+          fi
